@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>OIDC flow starter (research)</title></head>
+<body style="font-family:monospace;word-break:break-all;padding:16px">
+<h3>OIDC flow starter — Telegram Login research</h3>
+<p>This page generates PKCE values locally in your browser, stores them only in this browser (localStorage), and builds the Telegram authorization link. Nothing is sent anywhere by this page.</p>
+<p>Client ID: 9257673894<br>Redirect URI: https://sususukl.github.io/oidc-callback/callback.html</p>
+<button id="a">Baseline A: scope = openid profile phone</button><br><br>
+<button id="b">Baseline B: scope = openid only</button>
+<pre id="out"></pre>
+<p id="link"></p>
+<script>
+function b64url(bytes){var s='';bytes.forEach(function(x){s+=String.fromCharCode(x)});return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function rand(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return a}
+async function sha256b64url(text){var buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return b64url(new Uint8Array(buf))}
+async function start(scope){
+  var verifier=b64url(rand(32));
+  var challenge=await sha256b64url(verifier);
+  var state=b64url(rand(16));
+  var nonce=b64url(rand(16));
+  var flows={}; try{flows=JSON.parse(localStorage.getItem('oidc_flows')||'{}')}catch(e){}
+  flows[state]={verifier:verifier,nonce:nonce,scope:scope,ts:Date.now()};
+  localStorage.setItem('oidc_flows',JSON.stringify(flows));
+  var u=new URL('https://oauth.telegram.org/auth');
+  u.searchParams.set('client_id','9257673894');
+  u.searchParams.set('redirect_uri','https://sususukl.github.io/oidc-callback/callback.html');
+  u.searchParams.set('response_type','code');
+  u.searchParams.set('scope',scope);
+  u.searchParams.set('state',state);
+  u.searchParams.set('nonce',nonce);
+  u.searchParams.set('code_challenge',challenge);
+  u.searchParams.set('code_challenge_method','S256');
+  document.getElementById('out').textContent='scope: '+scope+'\nstate: '+state+'\nnonce: '+nonce+'\ncode_challenge: '+challenge+'\n\nAuthorization URL:\n'+u.toString();
+  document.getElementById('link').innerHTML='<a href="'+u.toString()+'" style="font-size:20px">Open Telegram authorization</a>';
+}
+document.getElementById('a').onclick=function(){start('openid profile phone')};
+document.getElementById('b').onclick=function(){start('openid')};
+</script>
+</body></html>
