@@ -1,0 +1,27 @@
+name: oidc-exchange
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: 'Authorization code from the callback page'
+        required: true
+      code_verifier:
+        description: 'PKCE code_verifier for this flow'
+        required: true
+      expected_nonce:
+        description: 'Expected nonce (optional)'
+        required: false
+        default: ''
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exchange code at Telegram token endpoint
+        env:
+          TG_CLIENT_ID: '9257673894'
+          TG_CLIENT_SECRET: ${{ secrets.TG_CLIENT_SECRET }}
+          AUTH_CODE: ${{ inputs.code }}
+          CODE_VERIFIER: ${{ inputs.code_verifier }}
+          EXPECTED_NONCE: ${{ inputs.expected_nonce }}
+        run: python3 tools/exchange.py
