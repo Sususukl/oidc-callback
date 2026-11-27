@@ -6,9 +6,8 @@ on:
         description: 'Authorization code from the callback page'
         required: true
       code_verifier:
-        description: 'PKCE code_verifier for this flow (leave empty for a no-PKCE flow)'
-        required: false
-        default: ''
+        description: 'PKCE code_verifier for this flow'
+        required: true
       expected_nonce:
         description: 'Expected nonce (optional)'
         required: false
@@ -17,6 +16,10 @@ on:
         description: 'Token endpoint auth method: basic or post'
         required: false
         default: 'basic'
+      redirect_uri:
+        description: 'redirect_uri value to send at exchange (default: canonical registered URI)'
+        required: false
+        default: 'https://sususukl.github.io/oidc-callback/callback.html'
 jobs:
   exchange:
     runs-on: ubuntu-latest
@@ -30,4 +33,5 @@ jobs:
           CODE_VERIFIER: ${{ inputs.code_verifier }}
           EXPECTED_NONCE: ${{ inputs.expected_nonce }}
           AUTH_METHOD: ${{ inputs.auth_method }}
+          REDIRECT_URI: ${{ inputs.redirect_uri }}
         run: python3 tools/exchange.py
