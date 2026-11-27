@@ -28,18 +28,25 @@ SECRET = os.environ['TG_CLIENT_SECRET']
 CODE = os.environ['AUTH_CODE']
 VERIFIER = os.environ.get('CODE_VERIFIER', '')
 NONCE = os.environ.get('EXPECTED_NONCE', '')
+AUTH_METHOD = os.environ.get('AUTH_METHOD', 'basic')
 REDIRECT = 'https://sususukl.github.io/oidc-callback/callback.html'
 
-body = urllib.parse.urlencode({
+params = {
     'grant_type': 'authorization_code',
     'code': CODE,
     'redirect_uri': REDIRECT,
-    'code_verifier': VERIFIER,
     'client_id': CLIENT_ID,
-}).encode()
+}
+if VERIFIER:
+    params['code_verifier'] = VERIFIER
+if AUTH_METHOD == 'post':
+    params['client_secret'] = SECRET
+body = urllib.parse.urlencode(params).encode()
 req = urllib.request.Request('https://oauth.telegram.org/token', data=body, method='POST')
-req.add_header('Authorization', 'Basic ' + base64.b64encode((CLIENT_ID + ':' + SECRET).encode()).decode())
+if AUTH_METHOD != 'post':
+    req.add_header('Authorization', 'Basic ' + base64.b64encode((CLIENT_ID + ':' + SECRET).encode()).decode())
 req.add_header('Content-Type', 'application/x-www-form-urlencoded')
+print('auth method:', AUTH_METHOD, '| code_verifier sent:', bool(VERIFIER))
 try:
     with urllib.request.urlopen(req, timeout=30) as r:
         status = r.status
