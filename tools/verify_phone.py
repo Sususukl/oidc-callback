@@ -1,4 +1,4 @@
-import base64, getpass, hashlib, json, sys, urllib.request
+import base64, getpass, gzip, hashlib, json, sys, urllib.request
 
 def b64url_decode(s):
     s += '=' * (-len(s) % 4)
@@ -46,7 +46,10 @@ else:
 alg = header.get('alg')
 kid = header.get('kid')
 if alg == 'RS256':
-    jwks = json.loads(urllib.request.urlopen('https://oauth.telegram.org/.well-known/jwks.json', timeout=30).read())
+    raw = urllib.request.urlopen('https://oauth.telegram.org/.well-known/jwks.json', timeout=30).read()
+    if raw[:2] == b'\x1f\x8b':
+        raw = gzip.decompress(raw)
+    jwks = json.loads(raw)
     key = next((k for k in jwks.get('keys', []) if k.get('kid') == kid), None)
     if not key:
         print('SIGNATURE: key not found in JWKS for kid', kid)
