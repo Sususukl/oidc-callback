@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>OIDC callback capture</title></head>
+<body style="font-family:monospace;word-break:break-all;padding:16px">
+<h3>OIDC callback capture (research)</h3>
+<p>This page only displays the parameters it was opened with. Nothing is sent anywhere.</p>
+<pre id="out">reading...</pre>
+<script>
+var lines = [];
+lines.push('full URL: ' + location.href);
+lines.push('query (?): ' + (location.search || '(none)'));
+lines.push('fragment (#): ' + (location.hash || '(none)'));
+new URLSearchParams(location.search).forEach(function(v,k){ lines.push('param ' + k + ' = ' + v); });
+document.getElementById('out').textContent = lines.join('\n');
+</script>
+</body></html>
