@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unregistered landing observer (research)</title>
+<style>
+  body { font-family: monospace; margin: 16px; word-break: break-all; }
+  pre { white-space: pre-wrap; word-break: break-all; border: 1px solid #999; padding: 10px; }
+</style>
+</head>
+<body>
+<h3>UNREGISTERED landing page - parameter observer</h3>
+<p>This page is NOT a registered redirect URI. If an authorization code arrives here,
+that is the test result. This page sends nothing anywhere.</p>
+<pre id="out">reading URL...</pre>
+<script>
+var lines = [];
+lines.push('full URL: ' + location.href);
+lines.push('query string: ' + (location.search || '(none)'));
+lines.push('fragment: ' + (location.hash || '(none)'));
+var params = new URLSearchParams(location.search);
+var keys = [];
+params.forEach(function (v, k) { keys.push(k); });
+lines.push('query params present: ' + (keys.length ? keys.join(', ') : '(none)'));
+if (params.get('code')) lines.push('CODE RECEIVED: ' + params.get('code'));
+if (params.get('state')) lines.push('state: ' + params.get('state'));
+if (params.get('error')) lines.push('error: ' + params.get('error'));
+document.getElementById('out').textContent = lines.join('\n');
+</script>
+</body>
+</html>
