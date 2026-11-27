@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram Login JS API baseline variants (research)</title>
+<style>
+  body { font-family: monospace; margin: 16px; word-break: break-all; }
+  pre { white-space: pre-wrap; word-break: break-all; border: 1px solid #999; padding: 10px; }
+  button { font-size: 16px; padding: 10px 14px; margin: 6px 0; display: block; }
+</style>
+</head>
+<body>
+<h3>Telegram Login JS API baseline variants (research)</h3>
+<p>Each button calls Telegram.Login.auth with an explicit scope set and a fresh nonce.
+Screenshot the Telegram popup BEFORE approving each time. Nothing is sent anywhere by this page.</p>
+
+<button id="btnOpenid">Run 1: openid only</button>
+<button id="btnProfile">Run 2: profile only</button>
+<button id="btnPhone">Run 3: profile + phone</button>
+
+<pre id="out">No runs yet.</pre>
+
+<script src="https://oauth.telegram.org/js/telegram-login.js?6"></script>
+<script>
+var NONCES = {
+  openid: 'mP2aZpD8Buj9ZgO2dwXLww',
+  profile: '7FxzqnuKi0c_6U4LKnTr0A',
+  phone: 'SRYA0xwLnGFbBx_kOKh4ug'
+};
+function b64urlJson(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return JSON.parse(atob(s));
+}
+function maskValue(k, v) {
+  if (typeof v === 'string') {
+    if (k === 'phone_number') return '***' + v.slice(-3) + ' (len ' + v.length + ')';
+    if (v.length > 90) return v.slice(0, 90) + '... (len ' + v.length + ')';
+  }
+  return v;
+}
+function maskObj(o) {
+  var out = {};
+  for (var k in o) out[k] = maskValue(k, o[k]);
+  return out;
+}
+function render(label, expectedNonce, data) {
+  var out = document.getElementById('out');
+  var lines = [];
+  lines.push('===== ' + label + ' =====');
+  lines.push('callback keys: ' + Object.keys(data).join(', '));
+  if (data.error) lines.push('ERROR from library: ' + data.error);
+  if (data.user) lines.push('user object (masked): ' + JSON.stringify(maskObj(data.user), null, 2));
+  if (data.id_token) {
+    var parts = data.id_token.split('.');
+    lines.push('id_token: present, ' + parts.length + ' parts, total length ' + data.id_token.length);
+    if (parts.length === 3) {
+      var header = b64urlJson(parts[0]);
+      var payload = b64urlJson(parts[1]);
+      lines.push('id_token header: ' + JSON.stringify(header));
+      lines.push('claims present: ' + Object.keys(payload).sort().join(', '));
+      lines.push('id_token payload (masked): ' + JSON.stringify(maskObj(payload), null, 2));
+      if (payload.iat !== undefined && payload.exp !== undefined) lines.push('lifetime exp-iat: ' + (payload.exp - payload.iat) + ' seconds');
+      lines.push('iss ok: ' + (payload.iss === 'https://oauth.telegram.org'));
+      lines.push('aud: ' + payload.aud + ' | matches client_id: ' + (String(payload.aud) === '9257673894'));
+      if ('nonce' in payload) {
+        lines.push('nonce in token: ' + payload.nonce + ' | matches sent nonce: ' + (payload.nonce === expectedNonce));
+      } else {
+        lines.push('nonce in token: (absent) | sent nonce was: ' + expectedNonce);
+      }
+    }
+  }
+  var prev = out.textContent === 'No runs yet.' ? '' : out.textContent + '\n\n';
+  out.textContent = prev + lines.join('\n');
+}
+function run(label, scope, nonce) {
+  if (window.Telegram && Telegram.Login && Telegram.Login.auth) {
+    Telegram.Login.auth({ client_id: 9257673894, scope: scope, nonce: nonce }, function (data) { render(label, nonce, data); });
+  } else {
+    var out = document.getElementById('out');
+    out.textContent = 'Telegram.Login.auth is NOT available - the library did not expose the JS API on this page.';
+  }
+}
+document.getElementById('btnOpenid').addEventListener('click', function () { run('RUN 1 openid only', [], NONCES.openid); });
+document.getElementById('btnProfile').addEventListener('click', function () { run('RUN 2 profile only', ['profile'], NONCES.profile); });
+document.getElementById('btnPhone').addEventListener('click', function () { run('RUN 3 profile + phone', ['profile', 'phone'], NONCES.phone); });
+</script>
+</body>
+</html>
