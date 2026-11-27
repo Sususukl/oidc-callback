@@ -18,6 +18,7 @@ Screenshot the Telegram popup BEFORE approving each time. Nothing is sent anywhe
 <button id="btnOpenid">Run 1: openid only</button>
 <button id="btnProfile">Run 2: profile only</button>
 <button id="btnPhone">Run 3: profile + phone</button>
+<button id="btnCopy">Copy last id_token</button>
 
 <pre id="out">No runs yet.</pre>
 
@@ -25,8 +26,8 @@ Screenshot the Telegram popup BEFORE approving each time. Nothing is sent anywhe
 <script>
 var NONCES = {
   openid: 'mP2aZpD8Buj9ZgO2dwXLww',
-  profile: '7FxzqnuKi0c_6U4LKnTr0A',
-  phone: '4j_DIQpIHOvqWsRo-_NB3Q'
+  profile: 'IjSOFKqjs-3lSoRoeK2_ng',
+  phone: 'E0pwPb0PbWWZ_nhbxm3QLA'
 };
 function b64urlJson(s) {
   s = s.replace(/-/g, '+').replace(/_/g, '/');
@@ -53,6 +54,7 @@ function render(label, expectedNonce, data) {
   if (data.error) lines.push('ERROR from library: ' + data.error);
   if (data.user) lines.push('user object (masked): ' + JSON.stringify(maskObj(data.user), null, 2));
   if (data.id_token) {
+    window.__lastToken = data.id_token;
     var parts = data.id_token.split('.');
     lines.push('id_token: present, ' + parts.length + ' parts, total length ' + data.id_token.length);
     if (parts.length === 3) {
@@ -85,6 +87,14 @@ function run(label, scope, nonce) {
 document.getElementById('btnOpenid').addEventListener('click', function () { run('RUN 1 openid only', [], NONCES.openid); });
 document.getElementById('btnProfile').addEventListener('click', function () { run('RUN 2 profile only', ['profile'], NONCES.profile); });
 document.getElementById('btnPhone').addEventListener('click', function () { run('RUN 3 profile + phone', ['profile', 'phone'], NONCES.phone); });
+document.getElementById('btnCopy').addEventListener('click', function () {
+  var out = document.getElementById('out');
+  if (window.__lastToken && navigator.clipboard) {
+    navigator.clipboard.writeText(window.__lastToken).then(function () { out.textContent += '\n\n[id_token copied to clipboard]'; });
+  } else {
+    out.textContent += '\n\n[no token to copy yet]';
+  }
+});
 </script>
 </body>
 </html>
