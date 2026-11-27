@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram Login library test (research)</title>
+<style>
+  body { font-family: monospace; margin: 16px; word-break: break-all; }
+  pre { white-space: pre-wrap; word-break: break-all; border: 1px solid #999; padding: 10px; }
+  button { font-size: 16px; padding: 10px 14px; margin: 6px 0; }
+</style>
+</head>
+<body>
+<h3>Telegram Login library test (research)</h3>
+<p>This page embeds Telegram's official telegram-login.js library exactly as their
+documentation tool generates it (only the onauth handler is ours, so the result is
+displayed here instead of the console). Nothing is sent anywhere by this page.</p>
+
+<script async src="https://oauth.telegram.org/js/telegram-login.js?6" data-client-id="9257673894" data-onauth="handleAuth(data)" data-request-access="write"></script>
+<button class="tg-auth-button">Sign In with Telegram</button>
+
+<p><button id="copyBtn" style="display:none">Copy id_token (for the Termux signature check)</button></p>
+<pre id="out">Waiting for login&hellip;</pre>
+
+<script>
+var lastToken = '';
+function b64urlJson(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return JSON.parse(atob(s));
+}
+function maskValue(k, v) {
+  if (typeof v === 'string') {
+    if (k === 'phone_number') return '***' + v.slice(-3) + ' (len ' + v.length + ')';
+    if (v.length > 90) return v.slice(0, 90) + '... (len ' + v.length + ')';
+  }
+  return v;
+}
+function maskObj(o) {
+  var out = {};
+  for (var k in o) out[k] = maskValue(k, o[k]);
+  return out;
+}
+function b64urlBytes(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  var bin = atob(s);
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+async function verifySignature(parts, header) {
+  var line = 'SIGNATURE: ';
+  try {
+    var resp = await fetch('https://oauth.telegram.org/.well-known/jwks.json');
+    var jwks = await resp.json();
+    var key = null;
+    for (var i = 0; i < jwks.keys.length; i++) if (jwks.keys[i].kid === header.kid) key = jwks.keys[i];
+    if (!key) return line + 'key not found in JWKS for kid ' + header.kid;
+    var ck = await crypto.subtle.importKey('jwk', key, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    var data = new TextEncoder().encode(parts[0] + '.' + parts[1]);
+    var ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', ck, b64urlBytes(parts[2]), data);
+    return line + (ok ? 'VERIFIED (RS256 vs live JWKS)' : 'FAILED');
+  } catch (e) {
+    return line + 'could not run in browser (' + e.message + ') - use the Termux verifier';
+  }
+}
+async function handleAuth(data) {
+  var out = document.getElementById('out');
+  var lines = [];
+  lines.push('callback keys: ' + Object.keys(data).join(', '));
+  if (data.error) lines.push('ERROR from library: ' + data.error);
+  if (data.user) lines.push('user object (masked): ' + JSON.stringify(maskObj(data.user), null, 2));
+  if (data.id_token) {
+    lastToken = data.id_token;
+    document.getElementById('copyBtn').style.display = '';
+    var parts = data.id_token.split('.');
+    lines.push('id_token: present, ' + parts.length + ' parts, total length ' + data.id_token.length);
+    if (parts.length === 3) {
+      var header = b64urlJson(parts[0]);
+      var payload = b64urlJson(parts[1]);
+      lines.push('id_token header: ' + JSON.stringify(header));
+      lines.push('claims present: ' + Object.keys(payload).sort().join(', '));
+      lines.push('id_token payload (masked): ' + JSON.stringify(maskObj(payload), null, 2));
+      if (payload.iat !== undefined && payload.exp !== undefined) lines.push('lifetime exp-iat: ' + (payload.exp - payload.iat) + ' seconds');
+      lines.push('iss ok: ' + (payload.iss === 'https://oauth.telegram.org'));
+      lines.push('aud: ' + payload.aud + ' | matches client_id: ' + (String(payload.aud) === '9257673894'));
+      lines.push('nonce in token: ' + ('nonce' in payload ? payload.nonce : '(absent)'));
+      out.textContent = lines.join('\n');
+      if (header.alg === 'RS256') {
+        lines.push(await verifySignature(parts, header));
+      } else {
+        lines.push('SIGNATURE: skipped, alg = ' + header.alg);
+      }
+    }
+  }
+  out.textContent = lines.join('\n');
+}
+document.getElementById('copyBtn').addEventListener('click', function () {
+  if (lastToken) navigator.clipboard.writeText(lastToken);
+});
+</script>
+</body>
+</html>
