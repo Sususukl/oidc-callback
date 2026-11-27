@@ -10,6 +10,7 @@ def b64url_json(s):
 def short_hash(v):
     return hashlib.sha256(str(v).encode()).hexdigest()[:12]
 
+# Claims whose string values may be printed in full (non-personal / flow-generated).
 PRINTABLE_STRINGS = {'iss', 'aud', 'nonce'}
 def redact(payload):
     out = {}
@@ -29,7 +30,7 @@ CODE = os.environ['AUTH_CODE']
 VERIFIER = os.environ.get('CODE_VERIFIER', '')
 NONCE = os.environ.get('EXPECTED_NONCE', '')
 AUTH_METHOD = os.environ.get('AUTH_METHOD', 'basic')
-REDIRECT = 'https://sususukl.github.io/oidc-callback/callback.html'
+REDIRECT = os.environ.get('REDIRECT_URI', 'https://sususukl.github.io/oidc-callback/callback.html')
 
 params = {
     'grant_type': 'authorization_code',
@@ -46,7 +47,7 @@ req = urllib.request.Request('https://oauth.telegram.org/token', data=body, meth
 if AUTH_METHOD != 'post':
     req.add_header('Authorization', 'Basic ' + base64.b64encode((CLIENT_ID + ':' + SECRET).encode()).decode())
 req.add_header('Content-Type', 'application/x-www-form-urlencoded')
-print('auth method:', AUTH_METHOD, '| code_verifier sent:', bool(VERIFIER))
+print('auth method:', AUTH_METHOD, '| code_verifier sent:', bool(VERIFIER), '| redirect_uri sent:', REDIRECT)
 try:
     with urllib.request.urlopen(req, timeout=30) as r:
         status = r.status
@@ -66,7 +67,7 @@ if 'error' in data:
 print('token_type:', data.get('token_type'))
 print('expires_in:', data.get('expires_in'))
 at = data.get('access_token', '')
-print('access_token: received, length', len(at))
+print('access_token: present =', bool(at), '| length:', len(at))
 idt = data.get('id_token', '')
 parts = idt.split('.')
 if len(parts) != 3:
