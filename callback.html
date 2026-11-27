@@ -2,14 +2,62 @@
 <html><head><meta charset="utf-8"><title>OIDC callback capture</title></head>
 <body style="font-family:monospace;word-break:break-all;padding:16px">
 <h3>OIDC callback capture (research)</h3>
-<p>This page only displays the parameters it was opened with. Nothing is sent anywhere.</p>
+<p>This page displays what it received and, if you choose, exchanges the code directly from your browser to Telegram. Your client secret is typed here and sent only to oauth.telegram.org. Nothing is sent anywhere else.</p>
 <pre id="out">reading...</pre>
+<div id="xchg" style="display:none">
+<p>Client secret (from the BotFather panel — paste here, never in chat):<br>
+<input id="secret" type="password" size="40" autocomplete="off"></p>
+<button id="go">Exchange code at /token</button>
+<pre id="res"></pre>
+</div>
 <script>
-var lines = [];
-lines.push('full URL: ' + location.href);
-lines.push('query (?): ' + (location.search || '(none)'));
-lines.push('fragment (#): ' + (location.hash || '(none)'));
-new URLSearchParams(location.search).forEach(function(v,k){ lines.push('param ' + k + ' = ' + v); });
-document.getElementById('out').textContent = lines.join('\n');
+var q=new URLSearchParams(location.search);
+var h=new URLSearchParams((location.hash||'').replace(/^#/,''));
+var code=q.get('code')||h.get('code');
+var state=q.get('state')||h.get('state');
+var lines=[];
+lines.push('full URL: '+location.href);
+lines.push('query (?): '+(location.search||'(none)'));
+lines.push('fragment (#): '+(location.hash||'(none)'));
+q.forEach(function(v,k){lines.push('param '+k+' = '+v)});
+var flows={}; try{flows=JSON.parse(localStorage.getItem('oidc_flows')||'{}')}catch(e){}
+var flow=state?flows[state]:null;
+if(state){lines.push('state lookup in this browser: '+(flow?'FOUND (scope was: '+flow.scope+', nonce: '+flow.nonce+')':'NOT FOUND — flow was started in a different browser'))}
+document.getElementById('out').textContent=lines.join('\n');
+function b64urlDecode(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4){s+='='}return decodeURIComponent(escape(atob(s)))}
+if(code&&flow){
+  document.getElementById('xchg').style.display='block';
+  document.getElementById('go').onclick=async function(){
+    var secret=document.getElementById('secret').value.trim();
+    var res=document.getElementById('res');
+    if(!secret){res.textContent='Paste the client secret first.';return}
+    res.textContent='sending...';
+    var body=new URLSearchParams();
+    body.set('grant_type','authorization_code');
+    body.set('code',code);
+    body.set('redirect_uri','https://sususukl.github.io/oidc-callback/callback.html');
+    body.set('code_verifier',flow.verifier);
+    body.set('client_id','9257673894');
+    try{
+      var r=await fetch('https://oauth.telegram.org/token',{method:'POST',headers:{'Authorization':'Basic '+btoa('9257673894:'+secret),'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});
+      var text=await r.text();
+      var out='HTTP '+r.status+'\n'+text;
+      try{
+        var j=JSON.parse(text);
+        if(j.id_token){
+          var parts=j.id_token.split('.');
+          out+='\n\n--- id_token header ---\n'+JSON.stringify(JSON.parse(b64urlDecode(parts[0])),null,2);
+          var payload=JSON.parse(b64urlDecode(parts[1]));
+          out+='\n\n--- id_token payload ---\n'+JSON.stringify(payload,null,2);
+          if(payload.iat&&payload.exp){out+='\n\nlifetime (exp-iat): '+(payload.exp-payload.iat)+' seconds'}
+          out+='\nnonce in token: '+(payload.nonce?payload.nonce:'(absent)')+'\nexpected nonce: '+flow.nonce;
+        }
+      }catch(e){}
+      res.textContent=out;
+    }catch(err){
+      res.textContent='Fetch failed (network or CORS): '+err.message+'\nIf CORS is the cause, the origin https://sususukl.github.io must be registered as a Trusted Origin in the BotFather panel.';
+    }
+  };
+}
 </script>
 </body></html>
